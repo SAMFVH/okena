@@ -69,10 +69,6 @@ fn order_of_owner(project_order: &[String], id: &str) -> Vec<String> {
 pub(super) struct SessionRow {
     pub(super) info: SidebarProjectInfo,
     pub(super) role: AgentRole,
-    /// Provider ids of the session's task and its task's parent, for placing
-    /// it in the hierarchy.
-    pub(super) task_id: Option<String>,
-    pub(super) parent_task_id: Option<String>,
     /// How deep the ticket hierarchy puts it. Filled in after sorting.
     pub(super) depth: usize,
     /// Whether it is in the pinned tier: a pinned top-level agent, or a
@@ -231,8 +227,6 @@ impl Sidebar {
         SessionRow {
             info,
             role,
-            task_id: p.task_ref.as_ref().map(|t| t.id.external_id.clone()),
-            parent_task_id: p.task_ref.as_ref().and_then(|t| t.parent_id.clone()),
             depth: 0,
             pinned: false,
             focused: focused_id == Some(p.id.as_str()),
