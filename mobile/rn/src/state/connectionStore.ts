@@ -63,6 +63,8 @@ export type ConnectionNative = Pick<
   | 'getCertFingerprint'
   | 'canReportCertFingerprint'
   | 'pair'
+  | 'takeLinkedMachines'
+  | 'pairMachine'
   | 'disconnect'
   | 'connectionStatus'
   | 'secondsSinceActivity'
@@ -233,6 +235,52 @@ function isAttempting(status: ConnectionStatus): boolean {
   return status.kind === 'connecting' || status.kind === 'reconnecting';
 }
 
+/**
+ * Pair with the machines the last pairing listed (one code pairs the phone
+ * with every machine the server is connected to) and save each as a server,
+ * or update the saved one at the same address. Each listed machine is taken
+ * once; one that fails is logged and left out.
+ */
+function pairLinkedMachines(
+  get: StoreApi<ConnectionState>['getState'],
+  set: StoreApi<ConnectionState>['setState'],
+): void {
+  const { connId } = get();
+  if (!connId) return;
+  const native = deps().native;
+  const listed = native.takeLinkedMachines(connId);
+  for (const machine of listed) {
+    native
+      .pairMachine(machine.host, machine.port, machine.code, machine.fingerprint)
+      .then((paired) => {
+        const server = createSavedServer({
+          host: machine.host,
+          port: machine.port,
+          label: machine.name,
+          token: paired.token,
+          tokenObtainedAt: paired.obtainedAt,
+          fingerprint: paired.fingerprint,
+          tls: paired.tls,
+        });
+        const servers = get().servers;
+        const known = servers.some((s) => savedServerEquals(s, server));
+        const next = known
+          ? servers.map((s) =>
+              savedServerEquals(s, server) ? { ...server, label: s.label ?? server.label } : s,
+            )
+          : [...servers, server];
+        set({ servers: next });
+        persistServers(next);
+      })
+      .catch((e: unknown) => {
+        console.warn(
+          `Pairing with ${machine.name} (${machine.host}:${machine.port}) failed:`,
+          e instanceof Error ? e.message : String(e),
+        );
+      });
+  }
+}
+
 /** Persist the active server list to storage. Fire-and-forget (Dart did the same). */
 function persistServers(servers: readonly SavedServer[]): void {
   void deps().persistence.setItem(SAVED_SERVERS_KEY, listToJson(servers));
@@ -242,9 +290,14 @@ function persistServers(servers: readonly SavedServer[]): void {
  * Whether the saved credentials for `server` rest on an established server
  * identity. Without a pin the transport accepts any certificate, so replaying
  * the bearer token would hand it to whoever answers — plaintext included.
+ *
+ * A server added with TLS off is the exception: its user chose plain HTTP
+ * (a daemon reached over a tailnet or VPN, which encrypts the traffic), so
+ * there is no certificate to pin and the token is replayed as it is. Once
+ * that server answers over TLS its fingerprint is pinned and `tls` turns on.
  */
 export function hasEstablishedTrust(server: SavedServer): boolean {
-  return server.fingerprint !== undefined;
+  return server.fingerprint !== undefined || !server.tls;
 }
 
 /**
@@ -346,7 +399,10 @@ function pollStatus(
     set({ hasConnected: true, connectingSince: null });
     startPolling(get, set, /* fast */ false);
   }
-  if (newStatus.kind === 'connected') persistCredentials(get, set);
+  if (newStatus.kind === 'connected') {
+    persistCredentials(get, set);
+    pairLinkedMachines(get, set);
+  }
 
   if (
     isAttempting(newStatus) &&
