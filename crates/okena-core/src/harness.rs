@@ -24,14 +24,18 @@ pub enum HarnessSection {
     /// What is going on across every machine: agents, background work,
     /// schedules, and the pull requests with your name on them.
     Home,
+    /// Every piece of work in the active space — Linear projects, spec
+    /// changes, tickets, repositories — with its agents, on one canvas.
+    Fleet,
     Tasks,
     Library,
 }
 
 impl HarnessSection {
-    pub const fn all() -> [HarnessSection; 3] {
+    pub const fn all() -> [HarnessSection; 4] {
         [
             HarnessSection::Home,
+            HarnessSection::Fleet,
             HarnessSection::Tasks,
             HarnessSection::Library,
         ]
@@ -58,6 +62,7 @@ impl HarnessSection {
     pub const fn label(self) -> &'static str {
         match self {
             HarnessSection::Home => "Home",
+            HarnessSection::Fleet => "Fleet",
             HarnessSection::Tasks => "Tasks",
             HarnessSection::Library => "Library",
         }
@@ -67,6 +72,7 @@ impl HarnessSection {
     pub const fn slug(self) -> &'static str {
         match self {
             HarnessSection::Home => "home",
+            HarnessSection::Fleet => "fleet",
             HarnessSection::Tasks => "tasks",
             HarnessSection::Library => "library",
         }
@@ -79,6 +85,7 @@ impl HarnessSection {
             HarnessSection::Home => {
                 "What is going on: agents at work, background jobs, schedules and your pull requests."
             }
+            HarnessSection::Fleet => "Every piece of work in this space, with its agents.",
             HarnessSection::Tasks => {
                 "Epics, features and stories from your task manager — launch an agent on one."
             }
@@ -130,7 +137,7 @@ mod tests {
         );
         // Neither is a section any more: the nav lists Library where they were.
         let labels: Vec<_> = HarnessSection::all().iter().map(|s| s.label()).collect();
-        assert_eq!(labels, ["Home", "Tasks", "Library"]);
+        assert_eq!(labels, ["Home", "Fleet", "Tasks", "Library"]);
     }
 
     #[test]
@@ -421,6 +428,9 @@ pub enum SessionBrief {
     /// `orchestrator` flow, which also names the machine, the autonomy mode
     /// and its projects.
     Orchestrator,
+    /// This machine's fleet curator (`FleetSort`). Briefed by the
+    /// `fleet-curator` flow.
+    FleetCurator,
 }
 
 impl SessionBrief {
@@ -430,6 +440,7 @@ impl SessionBrief {
         match self {
             SessionBrief::ExtensionBuild => "extension-build",
             SessionBrief::Orchestrator => "orchestrator",
+            SessionBrief::FleetCurator => "fleet-curator",
         }
     }
 }
@@ -473,6 +484,9 @@ pub enum AgentPurpose {
     Automation { job: String },
     /// This machine's orchestrator, started by `OrchestratorOpen`.
     Orchestrator,
+    /// This machine's fleet curator, started by `FleetSort`: it sorts every
+    /// session into the fleet map and is not itself on it.
+    FleetCurator,
     /// Started by an action of an extension installed from git, about one of
     /// its items (a row's id) when it names one.
     Extension {

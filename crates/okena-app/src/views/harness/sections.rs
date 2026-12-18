@@ -81,7 +81,7 @@ impl HarnessPane {
     /// needs the window, which only a frame has.
     fn ensure_brief_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.section {
-            HarnessSection::Home => {}
+            HarnessSection::Home | HarnessSection::Fleet => {}
             HarnessSection::Tasks => self.tasks.new_task_body.ensure(window, cx),
             HarnessSection::Library => {
                 self.library.idea_input.ensure(window, cx);
@@ -158,6 +158,15 @@ impl HarnessPane {
             .text_size(ui_text_sm(cx))
             .text_color(rgb(t.error))
             .child(message)
+            .into_any_element()
+    }
+
+    /// The Fleet view: the toolbar every view wears, over its canvas.
+    fn render_fleet_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        v_flex()
+            .size_full()
+            .child(self.render_toolbar(Vec::new(), cx))
+            .child(div().flex_1().min_h_0().children(self.fleet.clone()))
             .into_any_element()
     }
 
@@ -282,6 +291,7 @@ impl Render for HarnessPane {
         // than silently falling through to a placeholder.
         let body = match self.section {
             HarnessSection::Home => self.render_home_view(cx),
+            HarnessSection::Fleet => self.render_fleet_view(cx),
             HarnessSection::Tasks => self.render_tasks_view(cx),
             HarnessSection::Library => self.render_library_view(window, cx),
         };
